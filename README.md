@@ -2,9 +2,9 @@
 
 **An n8n automation that triages every new Gmail message with AI, drafts replies in the thread, and sends a morning digest, without ever sending an email on its own.**
 
-[▶ Watch the demo](DEMO_VIDEO_LINK) · [Portfolio](https://mannatkaur123.github.io)
+[Portfolio](https://mannatkaur123.github.io)
 
-![Labeled inbox](screenshots/inbox-labels.png)
+![Labeled inbox](screenshots/labels.png)
 
 ## What it does
 
@@ -15,9 +15,9 @@
 
 | Labeled inbox | Drafted reply | Morning digest |
 |---|---|---|
-| ![](screenshots/inbox-labels.png) | ![](screenshots/draft-reply.png) | ![](screenshots/digest.png) |
+| ![](screenshots/labels.png) | ![](screenshots/inbox-digest.png) |
 
-![n8n workflow](screenshots/workflow.png)
+![n8n workflow](screenshots/inbox-workflow.png)
 
 ## Design decisions
 

@@ -1,0 +1,309 @@
+{
+  "name": "Inbox Zero Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Inbox Zero Assistant\n**Branch 1 (top):** Every new inbox email gets classified by AI, labeled in Gmail, and (if it needs a reply) gets a draft reply in the same thread.\n\n**Branch 2 (bottom):** Every morning at 7:00 you get a digest email of what needs attention.\n\n### Setup\n1. In Gmail, create labels: `AI/Urgent`, `AI/Needs Reply`, `AI/FYI`, `AI/Low`\n2. Attach your Gmail credential to every Gmail node\n3. Attach your OpenAI (or swap for Anthropic) credential to both chat model nodes\n4. In each **Label:** node, pick the matching label from the dropdown\n5. Put your own address in **Send Digest**\n6. Test with one email, then Activate",
+        "height": 420,
+        "width": 460
+      },
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-400, -120]
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            { "mode": "everyMinute" }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "labelIds": ["INBOX"]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.2,
+      "position": [120, 0],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are my email triage assistant. Classify this email and, if it needs a reply, draft one.\n\nFrom: {{ $json.from?.text || $json.from?.value?.[0]?.address }}\nSubject: {{ $json.subject }}\nBody:\n{{ ($json.text || $json.snippet || '').slice(0, 4000) }}\n\nPriority rules:\n- urgent: time-sensitive, from a real person, needs action today (boss, client, deadlines, money, security alerts I triggered)\n- needs_reply: a real person expects a response, but not today\n- fyi: worth reading, no reply needed (receipts, confirmations, updates)\n- low: newsletters, promotions, automated notifications, cold sales emails\n\nDraft reply rules (only for urgent or needs_reply; otherwise empty string):\n- Short, friendly, natural, sounds like a real person\n- Never invent facts, dates, prices or commitments. Use [PLACEHOLDER] where I need to fill something in\n- No subject line, no signature block, just the body",
+        "hasOutputParser": true
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Classify Email",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [360, 0]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "name": "Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [300, 220],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"priority\": \"needs_reply\",\n  \"reason\": \"Client asking to reschedule Thursday's call\",\n  \"draft_reply\": \"Hi Sam, no problem at all. Would [PLACEHOLDER: day/time] work for you instead?\"\n}"
+      },
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "name": "Structured Output",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [480, 220]
+    },
+    {
+      "parameters": {
+        "mode": "expression",
+        "numberOutputs": 4,
+        "output": "={{ Math.max(0, ['urgent','needs_reply','fyi','low'].indexOf($json.output.priority)) }}"
+      },
+      "id": "a1b2c3d4-0006-4000-8000-000000000006",
+      "name": "Route by Priority",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [700, 0]
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}",
+        "labelIds": []
+      },
+      "id": "a1b2c3d4-0007-4000-8000-000000000007",
+      "name": "Label: Urgent",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [960, -240],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}",
+        "labelIds": []
+      },
+      "id": "a1b2c3d4-0008-4000-8000-000000000008",
+      "name": "Label: Needs Reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [960, -80],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}",
+        "labelIds": []
+      },
+      "id": "a1b2c3d4-0009-4000-8000-000000000009",
+      "name": "Label: FYI",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [960, 80],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "operation": "addLabels",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}",
+        "labelIds": []
+      },
+      "id": "a1b2c3d4-0010-4000-8000-000000000010",
+      "name": "Label: Low",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [960, 240],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "operation": "removeLabels",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}",
+        "labelIds": ["INBOX"]
+      },
+      "id": "a1b2c3d4-0011-4000-8000-000000000011",
+      "name": "Archive Low (optional)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [1200, 240],
+      "disabled": true,
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ $('Gmail Trigger').item.json.subject.startsWith('Re:') ? $('Gmail Trigger').item.json.subject : 'Re: ' + $('Gmail Trigger').item.json.subject }}",
+        "emailType": "text",
+        "message": "={{ $('Classify Email').item.json.output.draft_reply }}",
+        "options": {
+          "threadId": "={{ $('Gmail Trigger').item.json.threadId }}",
+          "sendTo": "={{ $('Gmail Trigger').item.json.from.value[0].address }}"
+        }
+      },
+      "id": "a1b2c3d4-0012-4000-8000-000000000012",
+      "name": "Create Draft Reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [1200, -160],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            { "field": "days", "triggerAtHour": 7 }
+          ]
+        }
+      },
+      "id": "a1b2c3d4-0013-4000-8000-000000000013",
+      "name": "Every Morning 7am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [120, 560]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "limit": 50,
+        "filters": {
+          "q": "newer_than:1d (label:ai-urgent OR label:ai-needs-reply OR label:ai-fyi)"
+        }
+      },
+      "id": "a1b2c3d4-0014-4000-8000-000000000014",
+      "name": "Get Last 24h",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [360, 560],
+      "alwaysOutputData": true,
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "emails",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0015-4000-8000-000000000015",
+      "name": "Combine Emails",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [580, 560]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write my morning email digest. Here are emails from the last 24 hours (JSON, includes labels):\n\n{{ JSON.stringify(($json.emails || []).map(e => ({ from: e.From, subject: e.Subject, snippet: e.snippet, labels: e.labelIds }))) }}\n\nFormat as plain text:\n1. URGENT (do today): one line each, sender + what they need\n2. NEEDS REPLY: one line each (note that a draft is waiting in Drafts)\n3. FYI: one short line each\n\nIf there are no emails, just say the inbox is clear. Keep it scannable, under 250 words."
+      },
+      "id": "a1b2c3d4-0016-4000-8000-000000000016",
+      "name": "Write Digest",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [800, 560]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0017-4000-8000-000000000017",
+      "name": "Chat Model (Digest)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [800, 780],
+      "credentials": {}
+    },
+    {
+      "parameters": {
+        "sendTo": "you@example.com",
+        "subject": "={{ 'Inbox digest – ' + $now.toFormat('ccc LLL d') }}",
+        "emailType": "text",
+        "message": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a1b2c3d4-0018-4000-8000-000000000018",
+      "name": "Send Digest",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [1040, 560],
+      "credentials": {}
+    }
+  ],
+  "connections": {
+    "Gmail Trigger": {
+      "main": [[{ "node": "Classify Email", "type": "main", "index": 0 }]]
+    },
+    "Chat Model": {
+      "ai_languageModel": [[{ "node": "Classify Email", "type": "ai_languageModel", "index": 0 }]]
+    },
+    "Structured Output": {
+      "ai_outputParser": [[{ "node": "Classify Email", "type": "ai_outputParser", "index": 0 }]]
+    },
+    "Classify Email": {
+      "main": [[{ "node": "Route by Priority", "type": "main", "index": 0 }]]
+    },
+    "Route by Priority": {
+      "main": [
+        [{ "node": "Label: Urgent", "type": "main", "index": 0 }],
+        [{ "node": "Label: Needs Reply", "type": "main", "index": 0 }],
+        [{ "node": "Label: FYI", "type": "main", "index": 0 }],
+        [{ "node": "Label: Low", "type": "main", "index": 0 }]
+      ]
+    },
+    "Label: Urgent": {
+      "main": [[{ "node": "Create Draft Reply", "type": "main", "index": 0 }]]
+    },
+    "Label: Needs Reply": {
+      "main": [[{ "node": "Create Draft Reply", "type": "main", "index": 0 }]]
+    },
+    "Label: Low": {
+      "main": [[{ "node": "Archive Low (optional)", "type": "main", "index": 0 }]]
+    },
+    "Every Morning 7am": {
+      "main": [[{ "node": "Get Last 24h", "type": "main", "index": 0 }]]
+    },
+    "Get Last 24h": {
+      "main": [[{ "node": "Combine Emails", "type": "main", "index": 0 }]]
+    },
+    "Combine Emails": {
+      "main": [[{ "node": "Write Digest", "type": "main", "index": 0 }]]
+    },
+    "Chat Model (Digest)": {
+      "ai_languageModel": [[{ "node": "Write Digest", "type": "ai_languageModel", "index": 0 }]]
+    },
+    "Write Digest": {
+      "main": [[{ "node": "Send Digest", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
